@@ -14,16 +14,6 @@ class RedLineDelegate extends WatchUi.WatchFaceDelegate {
     function onMenu() {
         var menu = new WatchUi.Menu2({:title => "Settings"});
 
-        // Widget slot items — show current selection as sublabel
-        var slotNames = ["Top Left", "Top Right", "Bottom Left", "Bottom Right"];
-        var slotKeys  = ["widget1", "widget2", "widget3", "widget4"];
-        for (var i = 0; i < 4; i++) {
-            var current = Application.Properties.getValue(slotKeys[i]);
-            if (current == null || !(current instanceof Number)) { current = 0; }
-            menu.addItem(new WatchUi.MenuItem(
-                slotNames[i], _widgetLabel(current), slotKeys[i], null));
-        }
-
         // Color item
         var curColor = Application.Properties.getValue("foregroundColor");
         menu.addItem(new WatchUi.MenuItem(
@@ -41,30 +31,6 @@ class RedLineDelegate extends WatchUi.WatchFaceDelegate {
 
     function onPowerBudgetExceeded(powerInfo) {
         System.println("WARNING: Power budget exceeded in onPartialUpdate");
-    }
-
-    // Widget type ID -> display label
-    hidden function _widgetLabel(id) {
-        switch (id) {
-            case 0:  return "None";
-            case 1:  return "Heart Rate";
-            case 2:  return "Steps";
-            case 3:  return "Calories";
-            case 4:  return "Distance";
-            case 5:  return "Floors";
-            case 6:  return "Active Min";
-            case 7:  return "Body Battery";
-            case 8:  return "Stress";
-            case 9:  return "Respiration";
-            case 10: return "Temperature";
-            case 11: return "Humidity";
-            case 12: return "Battery %";
-            case 13: return "Altitude";
-            case 14: return "Sunrise";
-            case 15: return "Sunset";
-            case 16: return "Blood Oxygen";
-        }
-        return "None";
     }
 
     // Color value -> display label (20 MIP-palette-exact colors)

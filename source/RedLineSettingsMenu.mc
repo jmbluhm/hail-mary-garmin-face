@@ -14,10 +14,14 @@ class RedLineSettingsDelegate extends WatchUi.Menu2InputDelegate {
         var id = item.getId();
 
         if (id.equals("background")) {
-            // Push background sub-menu
+            // Push background sub-menu — MIP-palette dark backgrounds
             var menu = new WatchUi.Menu2({:title => "Background"});
-            menu.addItem(new WatchUi.MenuItem("Black", null, 0, null));
-            menu.addItem(new WatchUi.MenuItem("White", null, 1, null));
+            menu.addItem(new WatchUi.MenuItem("Black",      null, 0x000000, null));
+            menu.addItem(new WatchUi.MenuItem("Dark Gray",   null, 0x555555, null));
+            menu.addItem(new WatchUi.MenuItem("Dark Navy",   null, 0x000055, null));
+            menu.addItem(new WatchUi.MenuItem("Dark Green",  null, 0x005500, null));
+            menu.addItem(new WatchUi.MenuItem("Dark Teal",   null, 0x005555, null));
+            menu.addItem(new WatchUi.MenuItem("White",       null, 0xFFFFFF, null));
             WatchUi.pushView(menu, new BackgroundPickerDelegate(_view), WatchUi.SLIDE_LEFT);
         } else if (id.equals("color")) {
             // Push color sub-menu — 20 MIP-palette-exact high-contrast colors
@@ -29,7 +33,10 @@ class RedLineSettingsDelegate extends WatchUi.Menu2InputDelegate {
             menu.addItem(new WatchUi.MenuItem("Amber",        null, 0xFFAA00, null));
             menu.addItem(new WatchUi.MenuItem("Peach",        null, 0xFFAA55, null));
             menu.addItem(new WatchUi.MenuItem("Orange",       null, 0xFF5500, null));
+            menu.addItem(new WatchUi.MenuItem("Rust",         null, 0xAA5500, null));
             menu.addItem(new WatchUi.MenuItem("Red",          null, 0xFF0000, null));
+            menu.addItem(new WatchUi.MenuItem("Crimson",      null, 0xFF0055, null));
+            menu.addItem(new WatchUi.MenuItem("Raspberry",    null, 0xFF00AA, null));
             menu.addItem(new WatchUi.MenuItem("Coral",        null, 0xFF5555, null));
             menu.addItem(new WatchUi.MenuItem("Hot Pink",     null, 0xFF55AA, null));
             menu.addItem(new WatchUi.MenuItem("Magenta",      null, 0xFF55FF, null));
@@ -43,27 +50,6 @@ class RedLineSettingsDelegate extends WatchUi.Menu2InputDelegate {
             menu.addItem(new WatchUi.MenuItem("Light Green",  null, 0x55FF55, null));
             menu.addItem(new WatchUi.MenuItem("Lime",         null, 0xAAFF00, null));
             WatchUi.pushView(menu, new ColorPickerDelegate(_view), WatchUi.SLIDE_LEFT);
-        } else {
-            // It's a widget slot key (widget1-widget4) — push widget picker sub-menu
-            var menu = new WatchUi.Menu2({:title => "Select Widget"});
-            menu.addItem(new WatchUi.MenuItem("None",         null, 0,  null));
-            menu.addItem(new WatchUi.MenuItem("Heart Rate",   null, 1,  null));
-            menu.addItem(new WatchUi.MenuItem("Steps",        null, 2,  null));
-            menu.addItem(new WatchUi.MenuItem("Calories",     null, 3,  null));
-            menu.addItem(new WatchUi.MenuItem("Distance",     null, 4,  null));
-            menu.addItem(new WatchUi.MenuItem("Floors",       null, 5,  null));
-            menu.addItem(new WatchUi.MenuItem("Active Min",   null, 6,  null));
-            menu.addItem(new WatchUi.MenuItem("Body Battery", null, 7,  null));
-            menu.addItem(new WatchUi.MenuItem("Stress",       null, 8,  null));
-            menu.addItem(new WatchUi.MenuItem("Respiration",  null, 9,  null));
-            menu.addItem(new WatchUi.MenuItem("Temperature",  null, 10, null));
-            menu.addItem(new WatchUi.MenuItem("Humidity",     null, 11, null));
-            menu.addItem(new WatchUi.MenuItem("Battery %",    null, 12, null));
-            menu.addItem(new WatchUi.MenuItem("Altitude",     null, 13, null));
-            menu.addItem(new WatchUi.MenuItem("Sunrise",      null, 14, null));
-            menu.addItem(new WatchUi.MenuItem("Sunset",       null, 15, null));
-            menu.addItem(new WatchUi.MenuItem("Blood Oxygen", null, 16, null));
-            WatchUi.pushView(menu, new WidgetPickerDelegate(_view, id), WatchUi.SLIDE_LEFT);
         }
     }
 
@@ -110,32 +96,6 @@ class BackgroundPickerDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item) {
         var bgVal = item.getId();
         Application.Properties.setValue("BackgroundColor", bgVal);
-        _view.loadSettings();
-        WatchUi.popView(WatchUi.SLIDE_RIGHT);
-        WatchUi.popView(WatchUi.SLIDE_RIGHT);
-        WatchUi.requestUpdate();
-    }
-
-    function onBack() {
-        WatchUi.popView(WatchUi.SLIDE_RIGHT);
-    }
-}
-
-// Handles widget type selection for a specific slot
-class WidgetPickerDelegate extends WatchUi.Menu2InputDelegate {
-
-    hidden var _view;
-    hidden var _slotKey;
-
-    function initialize(view, slotKey) {
-        Menu2InputDelegate.initialize();
-        _view = view;
-        _slotKey = slotKey;
-    }
-
-    function onSelect(item) {
-        var widgetId = item.getId();
-        Application.Properties.setValue(_slotKey, widgetId);
         _view.loadSettings();
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
         WatchUi.popView(WatchUi.SLIDE_RIGHT);

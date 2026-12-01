@@ -2,14 +2,14 @@
 
 ## Project Overview
 
-This is a Garmin Connect IQ watch face built in Monkey C for the **fēnix® 7 Pro** (product id: `fenix7pro`). The watch has a **454×454 MIP (Memory-in-Pixel) transflective LCD circular display**. The face is purely custom-drawn — no XML layouts, all rendering via `Graphics.Dc` in `onUpdate` / `onPartialUpdate`.
+This is a Garmin Connect IQ watch face built in Monkey C for the **fēnix® 7 Pro** (product id: `fenix7pro`). The watch has a **260×260 MIP (Memory-in-Pixel) transflective LCD circular display**. The face is purely custom-drawn — no XML layouts, all rendering via `Graphics.Dc` in `onUpdate` / `onPartialUpdate`.
 
 ## Tech Stack
 
 - **Language:** Monkey C
 - **SDK:** Garmin Connect IQ (latest installed via SDK Manager)
 - **IDE:** VS Code + Monkey C extension
-- **Target device:** `fenix7pro` (454×454, MIP transflective LCD, round)
+- **Target device:** `fenix7pro` (260×260, MIP transflective LCD, round)
 - **Min API Level:** 3.4.0 (covers fenix7pro; use SDK-verified level)
 - **Entry point class:** `RedLineApp` (extends `Application.AppBase`)
 - **View class:** `RedLineView` (extends `WatchUi.WatchFace`)
@@ -52,7 +52,7 @@ redline/
 
 ### Coordinate system
 - Origin (0,0) = top-left corner.
-- Screen center = `(dc.getWidth() / 2, dc.getHeight() / 2)` → for fenix7pro this is (227, 227).
+- Screen center = `(dc.getWidth() / 2, dc.getHeight() / 2)` → for fenix7pro this is (130, 130).
 - All positions must be computed relative to `width` and `height`, never hard-coded, so the face is portable to other round devices.
 
 ### Fonts

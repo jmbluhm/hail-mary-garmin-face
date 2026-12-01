@@ -24,23 +24,13 @@ class RedLineApp extends Application.AppBase {
     function getSettingsView() {
         var menu = new WatchUi.Menu2({:title => "Settings"});
 
-        var slotNames = ["Top Left", "Top Right", "Bottom Left", "Bottom Right"];
-        var slotKeys  = ["widget1", "widget2", "widget3", "widget4"];
-        for (var i = 0; i < 4; i++) {
-            var current = Application.Properties.getValue(slotKeys[i]);
-            if (current == null || !(current instanceof Number)) { current = 0; }
-            menu.addItem(new WatchUi.MenuItem(
-                slotNames[i], _widgetLabel(current), slotKeys[i], null));
-        }
-
         var curColor = Application.Properties.getValue("foregroundColor");
         menu.addItem(new WatchUi.MenuItem(
             "Accent Color", _colorLabel(curColor), "color", null));
 
         var curBg = Application.Properties.getValue("BackgroundColor");
-        var bgLabel = (curBg != null && curBg == 1) ? "White" : "Black";
         menu.addItem(new WatchUi.MenuItem(
-            "Background", bgLabel, "background", null));
+            "Background", _bgLabel(curBg), "background", null));
 
         return [menu, new RedLineSettingsDelegate(_view)];
     }
@@ -50,30 +40,6 @@ class RedLineApp extends Application.AppBase {
             _view.loadSettings();
         }
         WatchUi.requestUpdate();
-    }
-
-    // Widget type ID -> display label
-    hidden function _widgetLabel(id) {
-        switch (id) {
-            case 0:  return "None";
-            case 1:  return "Heart Rate";
-            case 2:  return "Steps";
-            case 3:  return "Calories";
-            case 4:  return "Distance";
-            case 5:  return "Floors";
-            case 6:  return "Active Min";
-            case 7:  return "Body Battery";
-            case 8:  return "Stress";
-            case 9:  return "Respiration";
-            case 10: return "Temperature";
-            case 11: return "Humidity";
-            case 12: return "Battery %";
-            case 13: return "Altitude";
-            case 14: return "Sunrise";
-            case 15: return "Sunset";
-            case 16: return "Blood Oxygen";
-        }
-        return "None";
     }
 
     // Color value -> display label (20 MIP-palette-exact colors)
@@ -87,7 +53,10 @@ class RedLineApp extends Application.AppBase {
             case 0xFFAA00: return "Amber";
             case 0xFFAA55: return "Peach";
             case 0xFF5500: return "Orange";
+            case 0xAA5500: return "Rust";
             case 0xFF0000: return "Red";
+            case 0xFF0055: return "Crimson";
+            case 0xFF00AA: return "Raspberry";
             case 0xFF5555: return "Coral";
             case 0xFF55AA: return "Hot Pink";
             case 0xFF55FF: return "Magenta";
@@ -102,5 +71,20 @@ class RedLineApp extends Application.AppBase {
             case 0xAAFF00: return "Lime";
         }
         return "Custom";
+    }
+
+    // Background color value -> display label
+    hidden function _bgLabel(val) {
+        if (val == null) { return "Black"; }
+        switch (val) {
+            case 0x000000: return "Black";
+            case 0:        return "Black";
+            case 0x555555: return "Dark Gray";
+            case 0x000055: return "Dark Navy";
+            case 0x005500: return "Dark Green";
+            case 0x005555: return "Dark Teal";
+            case 0xFFFFFF: return "White";
+        }
+        return "Black";
     }
 }
