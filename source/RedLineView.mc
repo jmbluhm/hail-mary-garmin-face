@@ -8,6 +8,7 @@ using Toybox.Time.Gregorian;
 using Toybox.Activity;
 using Toybox.ActivityMonitor;
 using Toybox.Weather;
+using Toybox.Math;
 
 // Layout:
 //                  TMP
@@ -38,6 +39,7 @@ class RedLineView extends WatchUi.WatchFace {
     var _height;
     var _cx;
     var _cy;
+    var _edge;      // inset from the screen circle — just inside the bezel
     var _yTmpLabel;
     var _yTmpVal;
     var _xSideL;
@@ -70,13 +72,23 @@ class RedLineView extends WatchUi.WatchFace {
 
     // Sensor data caches — expensive calls refreshed on intervals
     private var _cachedWeather = null;        // Weather.getCurrentConditions()
-    private var _nextSunrise = null;          // Moment of the next sunrise
+    private var _nextSunrise = null;          // Unix seconds of the next sunrise
     private var _weatherMinute = -99;         // last refresh minute-of-day
     hidden const WEATHER_INTERVAL = 15;       // refresh every 15 minutes
+
+    // Last known location (degrees) — persisted so sunrise works without GPS / phone
+    private var _lat = null;
+    private var _lon = null;
 
     function initialize() {
         WatchFace.initialize();
         loadSettings();
+
+        var loc = Application.Storage.getValue("location");
+        if (loc instanceof Lang.Array && loc.size() == 2) {
+            _lat = loc[0];
+            _lon = loc[1];
+        }
     }
 
     function loadSettings() {
@@ -163,40 +175,68 @@ class RedLineView extends WatchUi.WatchFace {
         _hSmall = dc.getFontHeight(_fontSmall);
         _hLabel = dc.getFontHeight(_fontLabel);
 
-        // Top cluster — TMP big in the centre, HRT / BAT either side
-        _yTmpLabel  = _height * 12 / 100;
-        _yTmpVal    = _height * 225 / 1000;
-        _xSideL     = _cx - _width * 21 / 100;
-        _xSideR     = _cx + _width * 21 / 100;
-        _ySideLabel = _height * 20 / 100;
-        _ySideVal   = _height * 27 / 100;
+        // Everything is pushed out to the screen circle, inset by _edge.
+        // The bezel hides nothing, so use all of the glass.
+        _edge = _width * 15 / 1000;
+        var gap = _height * 1 / 100;
 
-        // Time block — centred, framed by a bracket box
+        // Time block — centred, frame spans the full chord at its height
         _yTime  = _cy;
         _timeW  = dc.getTextWidthInPixels("00:00:00", _fontBold);
         var pairW = dc.getTextWidthInPixels("00", _fontBold);
         _xHrs   = _cx - _timeW / 2 + pairW / 2;
         _xSec   = _cx + _timeW / 2 - pairW / 2;
 
-        var frameGap = _height * 35 / 1000;
+        var frameGap = _height * 2 / 100;
         _lineW     = (_width / 227 > 2) ? _width / 227 : 2;
         _cornerGap = _lineW * 2;
-        _yFrameTop = _yTime - _hTime / 2 - frameGap;
+        _yFrameTop = _yTime - _hTime / 2 - frameGap - _lineW;
         _yFrameBot = _yTime + _hTime / 2 + frameGap;
-        _xFrameL   = _cx - _timeW / 2 - _width * 3 / 100;
-        _xFrameR   = _cx + _timeW / 2 + _width * 3 / 100;
-        _yUnitLabel = _yFrameTop - _hLabel / 2 - _height * 2 / 100;
+        var frameHalf = _chordHalf(_yFrameTop) - _edge;
+        _xFrameL   = _cx - frameHalf;
+        _xFrameR   = _cx + frameHalf;
+        _yUnitLabel = _yFrameTop - gap - _hLabel / 2;
+
+        // Top row and sunrise sit one row-gap away from the time block,
+        // so the face stays balanced around the frame
+        var rowGap = _height * 8 / 100;
+
+        // Top row — TMP, HRT and BAT values share a bottom edge
+        var rowBottom = _yUnitLabel - _hLabel / 2 - rowGap;
+        _yTmpVal   = rowBottom - _hTime / 2;
+        _yTmpLabel = _yTmpVal - _hTime / 2 - gap - _hLabel / 2;
+
+        // HRT / BAT slots pushed out to the side edges.
+        // HRT slot fits "000", BAT slot fits "100%"; values centre in their slot.
+        _ySideVal   = rowBottom - _hSmall / 2;
+        _ySideLabel = _ySideVal - _hSmall / 2 - gap * 2 - _hLabel / 2;
+        var sideHalf = _chordHalf(_ySideVal - _hSmall / 2) - _edge;
+        _xSideL = _cx - sideHalf + dc.getTextWidthInPixels("000", _fontSmall) / 2;
+        _xSideR = _cx + sideHalf - dc.getTextWidthInPixels("100%", _fontSmall) / 2;
 
         // Day of month sits under the SEC column, breaking the bottom line
         _dayHalfW = dc.getTextWidthInPixels("00", _fontSmall) / 2;
         _dayGap   = _width * 2 / 100;
-        _yDay     = _yFrameBot + _lineW + _hSmall / 2 + 1;
+        _yDay     = _yFrameBot + _lineW + gap + _hSmall / 2;
 
-        _ySunrise = _height * 765 / 1000;
+        // Sunrise — mirrors the top row's gap below the day of month
+        _ySunrise = _yDay + _hSmall / 2 + rowGap + _hSmall / 2;
+        var sunFits = dc.getTextWidthInPixels("SUNRISE IN 00:00", _fontSmall) / 2
+                    <= _chordHalf(_ySunrise + _hSmall / 2) - _edge;
 
-        System.println("hTime=" + _hTime + " timeW=" + _timeW + " hSmall=" + _hSmall +
-                       " frame=" + _xFrameL + ".." + _xFrameR + " x " +
-                       _yFrameTop + ".." + _yFrameBot + " screen=" + _width);
+        System.println("hTime=" + _hTime + " timeW=" + _timeW + " frame=" + _xFrameL + ".." + _xFrameR +
+                       " timePad=" + (frameHalf - _lineW - _timeW / 2) +
+                       " side=" + _xSideL + "/" + _xSideR + "@" + _ySideVal +
+                       " tmp@" + _yTmpVal + " day@" + _yDay + " sunrise@" + _ySunrise + (sunFits ? "" : " SUNRISE CLIPS") +
+                       " screen=" + _width);
+    }
+
+    // Half-width of the screen circle at row y
+    hidden function _chordHalf(y) {
+        var dy = (y - _cy).abs().toFloat();
+        var r  = _cy.toFloat();
+        if (dy >= r) { return 0; }
+        return Math.sqrt(r * r - dy * dy).toNumber();
     }
 
     function onUpdate(dc) {
@@ -226,8 +266,13 @@ class RedLineView extends WatchUi.WatchFace {
         if (weatherAge < 0) { weatherAge = weatherAge + 1440; } // midnight wrap
         if (weatherAge >= WEATHER_INTERVAL || _cachedWeather == null) {
             _cachedWeather = Weather.getCurrentConditions();
-            _nextSunrise   = _findNextSunrise(Time.now());
             _weatherMinute = minuteOfDay;
+            _updateLocation();
+            _nextSunrise   = _computeNextSunrise();
+        } else if (_lat == null) {
+            // No location yet — keep looking so sunrise appears as soon as one arrives
+            _updateLocation();
+            _nextSunrise = _computeNextSunrise();
         }
     }
 
@@ -290,10 +335,16 @@ class RedLineView extends WatchUi.WatchFace {
         dc.drawText(_cx,   _yUnitLabel, _fontLabel, "MIN", justify);
         dc.drawText(_xSec, _yUnitLabel, _fontLabel, "SEC", justify);
 
-        // Side bars — full height, stopping short of the bottom line
-        var barH = _yFrameBot - cg - _yFrameTop;
-        dc.fillRectangle(_xFrameL, _yFrameTop, lw, barH);
-        dc.fillRectangle(_xFrameR - lw, _yFrameTop, lw, barH);
+        // Side bars — two segments split at the time's midline, like a
+        // segment display, stopping short of the bottom line
+        var barMidGap = cg * 3 / 2;
+        var topH = _yTime - barMidGap / 2 - _yFrameTop;
+        var botY = _yTime + barMidGap / 2;
+        var botH = _yFrameBot - cg - botY;
+        dc.fillRectangle(_xFrameL, _yFrameTop, lw, topH);
+        dc.fillRectangle(_xFrameL, botY, lw, botH);
+        dc.fillRectangle(_xFrameR - lw, _yFrameTop, lw, topH);
+        dc.fillRectangle(_xFrameR - lw, botY, lw, botH);
 
         // Top line — split in the middle under MIN, corners left open
         var lineL = _xFrameL + lw + cg;
@@ -341,14 +392,14 @@ class RedLineView extends WatchUi.WatchFace {
 
     // Countdown to the next sunrise, e.g. "SUNRISE IN 10:25"
     function _drawSunrise(dc) {
-        var now = Time.now();
-        if (_nextSunrise != null && _nextSunrise.compare(now) <= 0) {
-            _nextSunrise = _findNextSunrise(now);
+        var now = Time.now().value();
+        if (_nextSunrise != null && _nextSunrise <= now) {
+            _nextSunrise = _computeNextSunrise();
         }
 
         var countdown = "--:--";
         if (_nextSunrise != null) {
-            var mins = _nextSunrise.compare(now) / 60;
+            var mins = (_nextSunrise - now) / 60;
             countdown = (mins / 60).format("%02d") + ":" + (mins % 60).format("%02d");
         }
 
@@ -373,17 +424,41 @@ class RedLineView extends WatchUi.WatchFace {
         return null;
     }
 
-    // Next sunrise after `now` at the weather observation location (null if unknown)
-    function _findNextSunrise(now) {
-        if (!(Weather has :getSunrise) || _cachedWeather == null ||
-            _cachedWeather.observationLocationPosition == null) {
+    // Pick up a fresh location from the last GPS fix, else the weather report's
+    // location, and persist it so sunrise keeps working without either
+    function _updateLocation() {
+        var loc = null;
+        var actInfo = Activity.getActivityInfo();
+        if (actInfo != null && actInfo.currentLocation != null) {
+            loc = actInfo.currentLocation;
+        } else if (_cachedWeather != null && _cachedWeather.observationLocationPosition != null) {
+            loc = _cachedWeather.observationLocationPosition;
+        }
+        if (loc == null) {
+            return;
+        }
+
+        var deg = loc.toDegrees();
+        var lat = deg[0].toFloat();
+        var lon = deg[1].toFloat();
+        // Reject "no fix" placeholders (0,0 and the 180° invalid marker)
+        if (lat.abs() > 90 || lon.abs() > 180 || (lat.abs() < 0.01 && lon.abs() < 0.01)) {
+            return;
+        }
+
+        // Only write storage when we've moved ~1 km — keeps flash writes rare
+        if (_lat == null || (lat - _lat).abs() > 0.01 || (lon - _lon).abs() > 0.01) {
+            _lat = lat;
+            _lon = lon;
+            Application.Storage.setValue("location", [lat, lon]);
+        }
+    }
+
+    // Unix seconds of the next sunrise at the last known location (null if unknown)
+    function _computeNextSunrise() {
+        if (_lat == null) {
             return null;
         }
-        var loc = _cachedWeather.observationLocationPosition;
-        var sunrise = Weather.getSunrise(loc, now);
-        if (sunrise != null && sunrise.compare(now) <= 0) {
-            sunrise = Weather.getSunrise(loc, now.add(new Time.Duration(Gregorian.SECONDS_PER_DAY)));
-        }
-        return sunrise;
+        return SunCalc.nextSunrise(_lat, _lon, Time.now().value());
     }
 }
