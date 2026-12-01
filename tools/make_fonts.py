@@ -19,8 +19,7 @@ UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ "
 
 # (output name, ttf, pixel size, charset)
 FONTS = [
-    ("dseg7_time",  "DSEG7Classic-Regular.ttf",  43, DIGITS),  # time + TMP, active
-    ("dseg7_bold",  "DSEG7Classic-Bold.ttf",     43, DIGITS),  # time, sleep
+    ("dseg7_bold",  "DSEG7Classic-Bold.ttf",     43, DIGITS),  # time + TMP
     ("dseg14_small", "DSEG14Classic-Regular.ttf", 16, ALNUM),  # HRT/BAT/day/sunrise
     ("label_tiny",  "DejaVuSans-Bold.ttf",        10, UPPER),   # TMP/HRT/BAT/HRS/MIN/SEC
 ]

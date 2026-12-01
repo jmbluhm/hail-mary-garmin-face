@@ -1,6 +1,5 @@
 <resources>
     <fonts>
-        <font id="DSEG7Time" filename="dseg7_time.fnt" filter="0123456789:- " />
         <font id="DSEG7Bold" filename="dseg7_bold.fnt" filter="0123456789:- " />
         <font id="DSEG14Small" filename="dseg14_small.fnt" filter="0123456789:%- ABCDEFGHIJKLMNOPQRSTUVWXYZ" />
         <font id="LabelTiny" filename="label_tiny.fnt" filter="ABCDEFGHIJKLMNOPQRSTUVWXYZ " />

@@ -9,6 +9,7 @@ using Toybox.Activity;
 using Toybox.ActivityMonitor;
 using Toybox.Weather;
 using Toybox.Math;
+using Toybox.Position;
 
 // Layout:
 //                  TMP
@@ -29,8 +30,7 @@ class RedLineView extends WatchUi.WatchFace {
     hidden var CLR_BG        = 0x000000;
 
     // Font references
-    private var _fontTime;    // DSEG7 regular — active mode (backlight on)
-    private var _fontBold;    // DSEG7 bold — passive/sleep mode (backlight off)
+    private var _fontTime;    // DSEG7 bold — time and TMP
     private var _fontSmall;   // DSEG14 — small segmented readouts and text
     private var _fontLabel;   // tiny sans — field labels
 
@@ -49,7 +49,7 @@ class RedLineView extends WatchUi.WatchFace {
     var _yUnitLabel;
     var _xHrs;
     var _xSec;
-    var _yTime;
+    var _yTimeTop;  // top edge of the time digits
     var _timeW;
     var _xFrameL;
     var _xFrameR;
@@ -166,8 +166,7 @@ class RedLineView extends WatchUi.WatchFace {
         _cx     = _width / 2;
         _cy     = _height / 2;
 
-        _fontTime  = WatchUi.loadResource(Rez.Fonts.DSEG7Time);
-        _fontBold  = WatchUi.loadResource(Rez.Fonts.DSEG7Bold);
+        _fontTime  = WatchUi.loadResource(Rez.Fonts.DSEG7Bold);
         _fontSmall = WatchUi.loadResource(Rez.Fonts.DSEG14Small);
         _fontLabel = WatchUi.loadResource(Rez.Fonts.LabelTiny);
 
@@ -181,17 +180,18 @@ class RedLineView extends WatchUi.WatchFace {
         var gap = _height * 1 / 100;
 
         // Time block — centred, frame spans the full chord at its height
-        _yTime  = _cy;
-        _timeW  = dc.getTextWidthInPixels("00:00:00", _fontBold);
-        var pairW = dc.getTextWidthInPixels("00", _fontBold);
+        // Positioned by top edge (not VCENTER) so the frame gaps are exactly equal
+        _yTimeTop = _cy - _hTime / 2;
+        _timeW  = dc.getTextWidthInPixels("00:00:00", _fontTime);
+        var pairW = dc.getTextWidthInPixels("00", _fontTime);
         _xHrs   = _cx - _timeW / 2 + pairW / 2;
         _xSec   = _cx + _timeW / 2 - pairW / 2;
 
         var frameGap = _height * 2 / 100;
         _lineW     = (_width / 227 > 2) ? _width / 227 : 2;
         _cornerGap = _lineW * 2;
-        _yFrameTop = _yTime - _hTime / 2 - frameGap - _lineW;
-        _yFrameBot = _yTime + _hTime / 2 + frameGap;
+        _yFrameTop = _yTimeTop - frameGap - _lineW;
+        _yFrameBot = _yTimeTop + _hTime + frameGap;
         var frameHalf = _chordHalf(_yFrameTop) - _edge;
         _xFrameL   = _cx - frameHalf;
         _xFrameR   = _cx + frameHalf;
@@ -253,11 +253,11 @@ class RedLineView extends WatchUi.WatchFace {
         _drawTimeBlock(dc, now);
         _drawTime(dc, clockTime);
 
-        // In sleep mode, show only the time block — hide readings and sunrise
-        if (!_sleeping) {
-            _drawReadings(dc, Activity.getActivityInfo(), System.getSystemStats());
-            _drawSunrise(dc);
-        }
+        // Always draw everything — the backlight button doesn't wake a watch
+        // face, so anything hidden in sleep would stay hidden. On MIP this
+        // costs nothing extra: sleep mode only redraws once a minute.
+        _drawReadings(dc, Activity.getActivityInfo(), System.getSystemStats());
+        _drawSunrise(dc);
     }
 
     // Refresh expensive sensor caches on their respective intervals
@@ -285,7 +285,7 @@ class RedLineView extends WatchUi.WatchFace {
 
         // Clip to the digits only so the surrounding frame is left intact
         var clipX = _cx - _timeW / 2 - 2;
-        var clipY = _yTime - _hTime / 2 - 2;
+        var clipY = _yTimeTop - 2;
         var clipW = _timeW + 4;
         var clipH = _hTime + 4;
 
@@ -312,16 +312,12 @@ class RedLineView extends WatchUi.WatchFace {
         var h12 = clockTime.hour % 12;
         if (h12 == 0) { h12 = 12; }
 
-        // Regular font when active, bold when passive (better MIP readability without backlight)
-        var font = _sleeping ? _fontBold : _fontTime;
-
         // Always show HH:MM:SS format — in passive mode freeze seconds at "00"
         var secStr  = _sleeping ? "00" : clockTime.sec.format("%02d");
         var timeStr = h12.format("%02d") + ":" + clockTime.min.format("%02d") + ":" + secStr;
 
         dc.setColor(CLR_PRIMARY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(_cx, _yTime, font, timeStr,
-                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(_cx, _yTimeTop, _fontTime, timeStr, Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     // HRS / MIN / SEC labels, bracket frame, and day of month
@@ -338,8 +334,9 @@ class RedLineView extends WatchUi.WatchFace {
         // Side bars — two segments split at the time's midline, like a
         // segment display, stopping short of the bottom line
         var barMidGap = cg * 3 / 2;
-        var topH = _yTime - barMidGap / 2 - _yFrameTop;
-        var botY = _yTime + barMidGap / 2;
+        var mid  = _yTimeTop + _hTime / 2;
+        var topH = mid - barMidGap / 2 - _yFrameTop;
+        var botY = mid + barMidGap / 2;
         var botH = _yFrameBot - cg - botY;
         dc.fillRectangle(_xFrameL, _yFrameTop, lw, topH);
         dc.fillRectangle(_xFrameL, botY, lw, botH);
@@ -397,14 +394,17 @@ class RedLineView extends WatchUi.WatchFace {
             _nextSunrise = _computeNextSunrise();
         }
 
-        var countdown = "--:--";
+        // No location yet reads differently from "no sunrise" (polar night / day)
+        var text = "NO LOCATION";
         if (_nextSunrise != null) {
             var mins = (_nextSunrise - now) / 60;
-            countdown = (mins / 60).format("%02d") + ":" + (mins % 60).format("%02d");
+            text = "SUNRISE IN " + (mins / 60).format("%02d") + ":" + (mins % 60).format("%02d");
+        } else if (_lat != null) {
+            text = "SUNRISE IN --:--";
         }
 
         dc.setColor(CLR_PRIMARY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(_cx, _ySunrise, _fontSmall, "SUNRISE IN " + countdown,
+        dc.drawText(_cx, _ySunrise, _fontSmall, text,
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
@@ -424,12 +424,16 @@ class RedLineView extends WatchUi.WatchFace {
         return null;
     }
 
-    // Pick up a fresh location from the last GPS fix, else the weather report's
-    // location, and persist it so sunrise keeps working without either
+    // Pick up a fresh location from the watch's last known position, else the
+    // activity GPS fix, else the weather report's location, and persist it so sunrise keeps working without either
     function _updateLocation() {
         var loc = null;
+        var posInfo = (Toybox has :Position) ? Position.getInfo() : null;
         var actInfo = Activity.getActivityInfo();
-        if (actInfo != null && actInfo.currentLocation != null) {
+        if (posInfo != null && posInfo.position != null &&
+            posInfo.accuracy != Position.QUALITY_NOT_AVAILABLE) {
+            loc = posInfo.position;                     // last known fix, no GPS power-up
+        } else if (actInfo != null && actInfo.currentLocation != null) {
             loc = actInfo.currentLocation;
         } else if (_cachedWeather != null && _cachedWeather.observationLocationPosition != null) {
             loc = _cachedWeather.observationLocationPosition;

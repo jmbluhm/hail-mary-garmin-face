@@ -19,7 +19,7 @@ A 7-segment watch face for the fēnix 7 Pro (260×260 MIP display):
 - **Time**: 12-hour `HH:MM:SS`; the number under SEC is the day of the month
 - **SUNRISE IN**: countdown to the next sunrise, calculated on the watch from your last known location
 
-In low-power (wrist down) mode only the time block is shown, with seconds frozen at `00`.
+In low-power (wrist down) mode everything stays on screen, but the seconds freeze at `00`. Raise your wrist to make them tick again. The backlight button only lights the screen; it doesn't wake a watch face.
 
 ---
 
@@ -133,7 +133,7 @@ A face you install yourself doesn't appear in the Connect IQ phone app. Change t
 | TMP | `Weather.getCurrentConditions()` (synced from the phone through Garmin Connect) | the watch hasn't received weather yet |
 | HRT | live heart rate, falling back to the latest heart-rate history sample | the wrist sensor has no reading |
 | BAT | `System.getSystemStats().battery` | — |
-| SUNRISE IN | calculated on the watch (`source/SunCalc.mc`) from the last GPS fix, or the weather report's location | no location has ever been seen. Record any GPS activity outdoors, or let the phone sync weather once. The location is then saved and reused. |
+| SUNRISE IN | calculated on the watch (`source/SunCalc.mc`) from the watch's last known position, the activity GPS fix, or the weather report's location | The line reads `NO LOCATION` until a position is found. Record any GPS activity outdoors, or let the phone sync weather. The location is then saved and reused. |
 
 In polar night or midnight sun, when there's no sunrise in the next few days, the countdown shows `--:--`.
 
